@@ -39,6 +39,41 @@
 | Testing | pytest, httpx / FastAPI TestClient |
 | Tooling | uv, Ruff, Docker Compose (database) |
 
+## Architecture
+
+```mermaid
+flowchart TD
+    SF["Storefront<br/>/shop, /cart, /checkout, /account"]
+    AD["Admin panel<br/>/admin"]
+    SF -->|"Axios, JWT or guest X-Session-Token"| MW
+    AD -->|"Axios, JWT"| MW
+    subgraph API["FastAPI :8000"]
+        MW["Middleware<br/>SecurityHeaders, RateLimit, CORS"] --> R["Routers<br/>validation, auth dependencies"]
+        R --> S["Services<br/>checkout, stock, order state machine, RBAC, audit"]
+        S --> RP["Repositories<br/>database queries"]
+    end
+    RP --> PG[("PostgreSQL 16<br/>Alembic migrations")]
+    S --> UP["uploads/"]
+```
+
+Order status transitions (enforced in `app/services/order_state_machine.py`):
+
+```mermaid
+stateDiagram-v2
+    [*] --> pending
+    pending --> confirmed
+    confirmed --> preparing
+    preparing --> shipped
+    shipped --> completed
+    pending --> cancelled
+    confirmed --> cancelled
+    preparing --> cancelled
+    completed --> [*]
+    cancelled --> [*]
+```
+
+More detail: [docs/architecture.md](docs/architecture.md).
+
 ## Quickstart
 
 ### 1. Database
